@@ -89,4 +89,38 @@ document.getElementById("invoice-body").addEventListener("click", (event) => {
 
 document.getElementById("search").addEventListener("input", render);
 
+document.getElementById("xml-file").addEventListener("change", async (event) => {
+  const input = event.target;
+  if (input.files.length === 0) return;
+  const addButton = document.getElementById("add-button");
+  const results = document.getElementById("upload-results");
+  results.replaceChildren();
+  addButton.classList.add("busy");
+
+  let added = 0;
+  for (const file of input.files) {
+    const line = document.createElement("li");
+    try {
+      const response = await fetch("/api/invoices/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/xml" },
+        body: file,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Upload failed.");
+      line.className = "ok";
+      line.textContent = `${file.name}: added invoice ${result.invoice_number} (${result.items} items)`;
+      added++;
+    } catch (error) {
+      line.className = "error";
+      line.textContent = `${file.name}: ${error.message}`;
+    }
+    results.appendChild(line);
+  }
+
+  addButton.classList.remove("busy");
+  input.value = "";
+  if (added) loadInvoices();
+});
+
 loadInvoices();
