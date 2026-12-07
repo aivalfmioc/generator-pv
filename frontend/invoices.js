@@ -46,7 +46,7 @@ function render() {
   );
 
   if (rows.length === 0) {
-    body.innerHTML = '<tr><td colspan="8" class="empty">No invoices found.</td></tr>';
+    body.innerHTML = '<tr><td colspan="9" class="empty">No invoices found.</td></tr>';
     return;
   }
 
@@ -60,9 +60,10 @@ function render() {
       <td class="num">${Number(inv.tax_rate)}%</td>
       <td class="num">${money.format(inv.net)}</td>
       <td class="num"><strong>${money.format(inv.total)}</strong></td>
+      <td><a href="generate_pv.html?id=${inv.invoice_id}" target="_blank">PV</a></td>
     </tr>
     <tr class="details" id="details-${inv.invoice_id}" hidden>
-      <td colspan="8">
+      <td colspan="9">
         <table>
           <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
           <tbody>
@@ -81,6 +82,7 @@ function render() {
 }
 
 document.getElementById("invoice-body").addEventListener("click", (event) => {
+  if (event.target.closest("a")) return; // the PV link opens its own page
   const row = event.target.closest("tr.invoice-row");
   if (!row) return;
   const details = document.getElementById(`details-${row.dataset.id}`);

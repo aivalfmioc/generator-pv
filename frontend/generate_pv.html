@@ -1,20 +1,91 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ro">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My page</title>
+  <title>Proces Verbal</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+    main { max-width: 800px; margin: 24px auto; padding: 32px; background: #fff; border-radius: 8px;
+           box-shadow: 0 1px 3px rgba(0,0,0,.1); line-height: 1.6; }
+    h1 { text-align: center; }
+    .actions { max-width: 800px; margin: 24px auto 0; display: flex; justify-content: space-between; }
+    .actions a { color: #1f3a5f; }
+    .actions button { padding: 8px 16px; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; }
+    .error { color: #c62828; }
+    @media print {
+      body { background: #fff; }
+      .actions { display: none; }
+      main { box-shadow: none; margin: 0; }
+    }
+  </style>
 </head>
 
-<body class="hello-page">
-  <main class="hello-card">
+<body>
+  <div class="actions">
+    <a href="invoices.html">&larr; Back to invoices</a>
+    <button type="button" onclick="window.print()">Print</button>
+  </div>
+  <main>
     <h1>Proces Verbal</h1>
-    <p>Incheiat <span id="date"></span> la sediul Directiei Achiitii Publice, cu ocazia emiterii biletelor de avion de
-      catre COMPANY in data de INVOICE_DATE in baza contractului subsecvent 1/2026 la acordul-cadru nr. 1234 din
-      10.10.2026.
-      Comisia a procedat la certificarea cheltuielilor aferente serviciilor de rezervare si emitere bilete de avion,
-      specificate in factura nr. INVOICE_NUMBER din INVOICE_DATE emisa de COMPANY_NAME
+    <p id="pv-text">Loading...</p>
   </main>
+
+  <script>
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    // "2025-01-15" -> "15.01.2025"
+    function formatDate(iso) {
+      const [year, month, day] = iso.split("-");
+      return `${day}.${month}.${year}`;
+    }
+
+    async function loadPv() {
+      const text = document.getElementById("pv-text");
+      const id = Number(new URLSearchParams(location.search).get("id"));
+      try {
+        if (!id) throw new Error("No invoice selected. Open this page from the invoice list.");
+
+        const response = await fetch("/api/database");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load the invoice.");
+
+        const invoice = data.invoices.find((inv) => inv.invoice_id === id);
+        if (!invoice) throw new Error(`Invoice ${id} was not found.`);
+        const seller = data.companies.find((c) => c.company_id === invoice.seller_id);
+
+        const today = formatDate(new Date().toISOString().slice(0, 10));
+        const company = escapeHtml(seller ? seller.name : "-");
+        const invoiceDate = formatDate(invoice.invoice_date);
+        const invoiceNumber = escapeHtml(invoice.invoice_number);
+
+        // Total = sum of (quantity x unit price) for all items, plus VAT
+        const items = data.invoice_items.filter((item) => item.invoice_id === id);
+        const net = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
+        const vat = net * Number(invoice.tax_rate) / 100;
+        const money = new Intl.NumberFormat("ro-RO", { style: "currency", currency: "EUR" });
+
+        document.title = `Proces Verbal - ${invoice.invoice_number}`;
+        text.innerHTML = `
+          Incheiat <strong>${today}</strong> la sediul Directiei Achizitii Publice, cu ocazia emiterii biletelor de
+          avion de catre <strong>${company}</strong> in data de <strong>${invoiceDate}</strong> in baza contractului
+          subsecvent 1/2026 la acordul-cadru nr. 1234 din 10.10.2026.
+          Comisia a procedat la certificarea cheltuielilor aferente serviciilor de rezervare si emitere bilete de
+          avion, specificate in factura nr. <strong>${invoiceNumber}</strong> din <strong>${invoiceDate}</strong>
+          emisa de <strong>${company}</strong>, in valoare totala de <strong>${money.format(net + vat)}</strong>
+          (din care TVA ${Number(invoice.tax_rate)}%: ${money.format(vat)}).`;
+      } catch (error) {
+        text.className = "error";
+        text.textContent = error.message;
+      }
+    }
+
+    loadPv();
+  </script>
 </body>
 </html>
