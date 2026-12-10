@@ -30,6 +30,12 @@
     #xml-file { display: none; }
     #upload-results { margin: 0 0 16px; padding-left: 20px; }
     #upload-results:empty { display: none; }
+    #pv-dialog { width: min(900px, 95vw); height: 90vh; padding: 0; border: 0; border-radius: 10px;
+                 box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+    #pv-dialog::backdrop { background: rgba(0,0,0,.45); }
+    #pv-dialog .dialog-bar { display: flex; justify-content: flex-end; padding: 8px; background: #1f3a5f; }
+    #pv-dialog .dialog-bar button { border: 0; background: none; color: #fff; font-size: 1.4rem; cursor: pointer; }
+    #pv-frame { width: 100%; height: calc(100% - 50px); border: 0; }
     .ok { color: #1a7f37; }
     .error { color: #c62828; }
   </style>
@@ -54,8 +60,8 @@
           <th>Due</th>
           <th>Seller</th>
           <th>Buyer</th>
-          <th class="num">VAT</th>
-          <th class="num">Net</th>
+          <th class="num">Total fără TVA</th>
+          <th class="num">TVA</th>
           <th class="num">Total</th>
           <th></th>
         </tr>
@@ -63,6 +69,10 @@
       <tbody id="invoice-body"></tbody>
     </table>
   </main>
-  <script src="invoices.js?v=3"></script>
+  <dialog id="pv-dialog">
+    <div class="dialog-bar"><button type="button" id="pv-close" title="Close">&times;</button></div>
+    <iframe id="pv-frame" title="Proces Verbal"></iframe>
+  </dialog>
+  <script src="/invoices.js?v=5"></script>
 </body>
 </html>

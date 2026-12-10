@@ -14,9 +14,13 @@
     .actions a { color: #1f3a5f; }
     .actions button { padding: 8px 16px; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; }
     .error { color: #c62828; }
+    #pv-text[contenteditable="true"] { padding: 8px; border: 1px dashed #b8c4d4; border-radius: 6px; outline: none; }
+    #pv-text[contenteditable="true"]:focus { border-color: #1f3a5f; background: #fafcff; }
+    .hint { color: #888; font-size: .85rem; }
     @media print {
       body { background: #fff; }
-      .actions { display: none; }
+      .actions, .hint { display: none; }
+      #pv-text[contenteditable="true"] { border: 0; padding: 0; }
       main { box-shadow: none; margin: 0; }
     }
   </style>
@@ -24,11 +28,12 @@
 
 <body>
   <div class="actions">
-    <a href="invoices.html">&larr; Back to invoices</a>
+    <a href="/invoices">&larr; Back to invoices</a>
     <button type="button" onclick="window.print()">Print</button>
   </div>
   <main>
     <h1>Proces Verbal</h1>
+    <p class="hint">Click the text to edit it before printing. Changes are not saved.</p>
     <p id="pv-text">Loading...</p>
   </main>
 
@@ -79,11 +84,15 @@
           avion, specificate in factura nr. <strong>${invoiceNumber}</strong> din <strong>${invoiceDate}</strong>
           emisa de <strong>${company}</strong>, in valoare totala de <strong>${money.format(net + vat)}</strong>
           (din care TVA ${Number(invoice.tax_rate)}%: ${money.format(vat)}).`;
+        text.contentEditable = "true";
       } catch (error) {
         text.className = "error";
         text.textContent = error.message;
       }
     }
+
+    // Shown inside the invoice list's popup: the popup has its own close button.
+    if (window !== window.top) document.querySelector(".actions a").hidden = true;
 
     loadPv();
   </script>

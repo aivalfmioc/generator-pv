@@ -72,12 +72,44 @@ class RequestHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    # Clean page URLs -> the HTML file that renders them
+    PAGES = {
+        "/invoices": "/invoices.html",
+        "/pv": "/generate_pv.html",
+    }
+    # Old or bare URLs -> where they now live
+    REDIRECTS = {
+        "/": "/invoices",
+        "/index.html": "/invoices",
+        "/invoices.html": "/invoices",
+        "/generate_pv.html": "/pv",
+    }
+
     def do_GET(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
+
         if path == "/api/database":
             self.handle_database_request()
             return
+        if path.startswith("/api/"):
+            self.send_json(404, {"error": "Not found."})
+            return
+        if path in self.REDIRECTS:
+            target = self.REDIRECTS[path] + (f"?{url.query}" if url.query else "")
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in self.PAGES:
+            self.path = self.PAGES[path] + (f"?{url.query}" if url.query else "")
         super().do_GET()
+
+    def list_directory(self, path):
+        # Never show folder contents; a real app answers 404 instead.
+        self.send_error(404, "Not found")
+        return None
 
     def do_POST(self):
         if urlsplit(self.path).path == "/api/invoices/upload":
@@ -213,5 +245,5 @@ def decimal_to_float(value):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     server = ThreadingHTTPServer(("127.0.0.1", 8000), RequestHandler)
-    print("Open http://127.0.0.1:8000/invoices.html")
+    print("Open http://127.0.0.1:8000/")
     server.serve_forever()
