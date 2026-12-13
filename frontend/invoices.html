@@ -7,10 +7,15 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
-    header { background: #1f3a5f; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header {
+      background: #1f3a5f; color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 24px; border-radius: 8px; margin-bottom: 20px;
+    }
     header h1 { margin: 0; font-size: 1.4rem; }
     header a { color: #cfe0f5; }
-    main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    /* main grows to the table's real width (at least 1100px), and the header inside it follows */
+    main { width: fit-content; min-width: min(1100px, 100%); margin: 24px auto; padding: 0 16px; }
     .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
     .toolbar input { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; min-width: 240px; }
     #status { color: #666; }
@@ -36,15 +41,39 @@
     #pv-dialog .dialog-bar { display: flex; justify-content: flex-end; padding: 8px; background: #1f3a5f; }
     #pv-dialog .dialog-bar button { border: 0; background: none; color: #fff; font-size: 1.4rem; cursor: pointer; }
     #pv-frame { width: 100%; height: calc(100% - 50px); border: 0; }
+    .downloads { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+    .downloads a { color: #fff; text-decoration: none; padding: 5px 10px; border: 1px solid #cfe0f5; border-radius: 6px; }
+    .downloads a:hover { background: #2c5282; }
+    select.register { padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+    select.register.set { border-color: #1a7f37; background: #eef8f0; }
+    #register-dialog { border: 0; border-radius: 10px; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.3); min-width: 320px; }
+    #register-dialog::backdrop { background: rgba(0,0,0,.45); }
+    #register-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    #register-dialog .choices { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    #register-dialog button { padding: 8px 14px; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; }
+    #register-dialog button[value="skip"] { background: #e3e7ee; color: #222; }
+    #confirm-dialog { border: 0; border-radius: 10px; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.3); max-width: 420px; }
+    #confirm-dialog::backdrop { background: rgba(0,0,0,.45); }
+    #confirm-dialog p { margin: 0 0 16px; line-height: 1.5; }
+    #confirm-dialog .choices { display: flex; gap: 8px; justify-content: flex-end; }
+    #confirm-dialog button { padding: 8px 14px; border: 0; border-radius: 6px; cursor: pointer; }
+    #confirm-dialog button[value="yes"] { background: #1a7f37; color: #fff; }
+    #confirm-dialog button[value="no"] { background: #e3e7ee; color: #222; }
     .ok { color: #1a7f37; }
     .error { color: #c62828; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Invoices</h1>
-  </header>
   <main>
+    <header>
+      <h1>Invoices</h1>
+      <nav class="downloads">
+        Excel:
+        <a href="/api/registers/FEN.xlsx" download>FEN</a>
+        <a href="/api/registers/BUGET.xlsx" download>BUGET</a>
+        <a href="/api/registers/BENEFICIARI.xlsx" download>BENEFICIARI</a>
+      </nav>
+    </header>
     <div class="toolbar">
       <input id="search" type="search" placeholder="Search invoice number or company...">
       <span id="status">Loading...</span>
@@ -56,13 +85,14 @@
       <thead>
         <tr>
           <th>Invoice #</th>
-          <th>Date</th>
-          <th>Due</th>
+          <th>Data Emiterii</th>
+          <th>Data Scadentei</th>
           <th>Seller</th>
           <th>Buyer</th>
           <th class="num">Total fără TVA</th>
           <th class="num">TVA</th>
           <th class="num">Total</th>
+          <th>Registru</th>
           <th></th>
         </tr>
       </thead>
@@ -73,6 +103,27 @@
     <div class="dialog-bar"><button type="button" id="pv-close" title="Close">&times;</button></div>
     <iframe id="pv-frame" title="Proces Verbal"></iframe>
   </dialog>
-  <script src="/invoices.js?v=5"></script>
+  <dialog id="register-dialog">
+    <form method="dialog">
+      <h2>In ce registru inregistrez factura?</h2>
+      <div id="register-invoice"></div>
+      <div class="choices">
+        <button value="FEN">FEN</button>
+        <button value="BUGET">BUGET</button>
+        <button value="BENEFICIARI">BENEFICIARI</button>
+        <button value="skip">Mai tarziu</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="choices">
+        <button value="no">Anuleaza</button>
+        <button value="yes">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="/invoices.js?v=9"></script>
 </body>
 </html>

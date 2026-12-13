@@ -23,7 +23,9 @@ CREATE TABLE invoices (
     tax_rate       numeric(5, 2) NOT NULL,
     payment_method text,
     iban           text,
-    bic            text
+    bic            text,
+    register       text CHECK (register IN ('FEN', 'BUGET', 'BENEFICIARI')),
+    registered_at  date
 );
 
 -- Each invoice has one or more line items.

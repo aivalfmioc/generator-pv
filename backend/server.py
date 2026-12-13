@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import psycopg
 from psycopg.rows import dict_row
 from invoice_xml import InvoiceXmlError, parse_invoice_xml
+from registers_invoices import REGISTERS, build_register_xlsx, ensure_schema, set_register
 
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -92,6 +93,9 @@ class RequestHandler(SimpleHTTPRequestHandler):
         if path == "/api/database":
             self.handle_database_request()
             return
+        if path.startswith("/api/registers/") and path.endswith(".xlsx"):
+            self.handle_register_download(path[len("/api/registers/"):-len(".xlsx")])
+            return
         if path.startswith("/api/"):
             self.send_json(404, {"error": "Not found."})
             return
@@ -112,8 +116,12 @@ class RequestHandler(SimpleHTTPRequestHandler):
         return None
 
     def do_POST(self):
-        if urlsplit(self.path).path == "/api/invoices/upload":
+        path = urlsplit(self.path).path
+        if path == "/api/invoices/upload":
             self.handle_upload_request()
+            return
+        if path == "/api/invoices/register":
+            self.handle_register_request()
             return
         self.send_json(404, {"error": "Not found."})
 
@@ -171,6 +179,7 @@ class RequestHandler(SimpleHTTPRequestHandler):
             self.send_json(
                 201,
                 {
+                    "invoice_id": invoice_id,
                     "invoice_number": invoice["invoice_number"],
                     "items": len(invoice["items"]),
                 },
@@ -195,7 +204,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
                 invoices = connection.execute(
                     """
                     SELECT i.invoice_id, i.invoice_number, i.invoice_date, i.due_date,
-                           i.seller_id, i.buyer_id, i.tax_rate, i.payment_method, i.iban, i.bic
+                           i.seller_id, i.buyer_id, i.tax_rate, i.payment_method, i.iban, i.bic,
+                           i.register, i.registered_at
                     FROM invoices AS i
                     ORDER BY i.invoice_id
                     """
@@ -211,6 +221,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
             for invoice in invoices:
                 invoice["invoice_date"] = invoice["invoice_date"].isoformat()
                 invoice["due_date"] = invoice["due_date"].isoformat()
+                if invoice["registered_at"]:
+                    invoice["registered_at"] = invoice["registered_at"].isoformat()
 
             self.send_json(
                 200,
@@ -226,6 +238,49 @@ class RequestHandler(SimpleHTTPRequestHandler):
         except (psycopg.Error, ValueError):
             logging.exception("Could not load database records")
             self.send_json(500, {"error": "Could not read the database."})
+
+    def handle_register_request(self):
+        """Body: {"invoice_id": 5, "register": "FEN" | "BUGET" | "BENEFICIARI" | null}"""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(min(length, 10_000)) or b"{}")
+            invoice_id = int(body["invoice_id"])
+            register = body.get("register")
+        except (ValueError, KeyError, TypeError):
+            self.send_json(400, {"error": "Expected invoice_id and register."})
+            return
+        if register is not None and register not in REGISTERS:
+            self.send_json(400, {"error": f"Register must be one of {', '.join(REGISTERS)}."})
+            return
+        try:
+            with connect() as connection:
+                if not set_register(connection, invoice_id, register):
+                    self.send_json(404, {"error": f"Invoice {invoice_id} was not found."})
+                    return
+            self.send_json(200, {"invoice_id": invoice_id, "register": register})
+        except (KeyError, psycopg.Error):
+            logging.exception("Could not update the register")
+            self.send_json(500, {"error": "Could not save the register."})
+
+    def handle_register_download(self, register):
+        if register not in REGISTERS:
+            self.send_json(404, {"error": "Unknown register."})
+            return
+        try:
+            with connect() as connection:
+                content = build_register_xlsx(connection, register)
+        except (KeyError, psycopg.Error):
+            logging.exception("Could not build the register file")
+            self.send_json(500, {"error": "Could not build the Excel file."})
+            return
+        self.send_response(200)
+        self.send_header(
+            "Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        self.send_header("Content-Disposition", f'attachment; filename="{register}.xlsx"')
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
 
     def send_json(self, status, data):
         payload = json.dumps(data, default=decimal_to_float).encode("utf-8")
@@ -244,6 +299,8 @@ def decimal_to_float(value):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
+    with connect() as connection:
+        ensure_schema(connection)
     server = ThreadingHTTPServer(("127.0.0.1", 8000), RequestHandler)
     print("Open http://127.0.0.1:8000/")
     server.serve_forever()
