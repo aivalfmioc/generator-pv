@@ -23,6 +23,22 @@
       #pv-text[contenteditable="true"] { border: 0; padding: 0; }
       main { box-shadow: none; margin: 0; }
     }
+
+      /* Layout of the proces verbal */
+    .pv { font-family: "Arial", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }
+    .pv p { margin: 0; text-align: justify; }
+    .pv .indent { text-indent: 3em; }
+    .pv-header { display: flex; justify-content: space-between; }
+    .pv-header .left { text-align: center; }
+    .pv-header .right { text-align: right; font-style: italic; padding-top: 1.25em; }
+    .pv-approve { margin: 1.5em 0 0 50%; text-align: center; font-weight: bold; }
+    .pv-approve .title { text-decoration: underline; letter-spacing: .3em; }
+    .pv-title { margin: 2.5em 0 1.25em; text-align: center; font-weight: bold; }
+    .pv-title .main { font-size: 14pt; }
+    .pv-row { display: grid; grid-template-columns: 6em 1fr; text-align: justify; }
+    .pv-row.committee { margin-left: 3em; }
+    .pv-item { display: grid; grid-template-columns: 3em 1fr; margin-left: 1.5em; text-align: justify; }
+    .pv-signatures { margin: 1.5em 0 0 3em; display: grid; grid-template-columns: 9em 1fr; row-gap: 1em; }
   </style>
 </head>
 
@@ -32,7 +48,6 @@
     <button type="button" onclick="window.print()">Print</button>
   </div>
   <main>
-    <h1>Proces Verbal</h1>
     <p class="hint">Click the text to edit it before printing. Changes are not saved.</p>
     <p id="pv-text">Loading...</p>
   </main>
@@ -77,13 +92,65 @@
 
         document.title = `Proces Verbal - ${invoice.invoice_number}`;
         text.innerHTML = `
-          Incheiat <strong>${today}</strong> la sediul Directiei Achizitii Publice, cu ocazia emiterii biletelor de
-          avion de catre <strong>${company}</strong> in data de <strong>${invoiceDate}</strong> in baza contractului
-          subsecvent 1/2026 la acordul-cadru nr. 1234 din 10.10.2026.
-          Comisia a procedat la certificarea cheltuielilor aferente serviciilor de rezervare si emitere bilete de
-          avion, specificate in factura nr. <strong>${invoiceNumber}</strong> din <strong>${invoiceDate}</strong>
-          emisa de <strong>${company}</strong>, in valoare totala de <strong>${money.format(net + vat)}</strong>
-          (din care TVA ${Number(invoice.tax_rate)}%: ${money.format(vat)}).`;
+         <div class="pv">
+            <div class="pv-header">
+              <div class="left">
+                SERVICIUL DE TELECOMUNICAȚII SPECIALE<br>
+                DIRECȚIA ACHIZIȚII PUBLICE<br>
+                Nr. ________ din ${today}
+              </div>
+              <div class="right">
+                Neclasificat<br>
+                Exemplar nr.___
+              </div>
+            </div>
+
+            <div class="pv-approve">
+              <div class="title">APROB</div>
+              ȘEFUL DIRECȚIEI ACHIZIȚII PUBLICE<br>
+              General de brigadă<br><br>
+              ing. BĂRĂNESCU MIHAIL
+            </div>
+
+            <div class="pv-title">
+              <div class="main">PROCES VERBAL</div>
+              de certificare a cheltuielilor de rezervare și emitere bilete de avion
+            </div>
+
+            <p class="indent">Încheiat astăzi <strong>${today}</strong>, la sediul Direcției Achiziții Publice, cu ocazia emiterii biletelor de avion, de către <strong>${company}</strong> în data de <strong>${invoiceDate}</strong> în baza Contractului subsecvent nr. <strong><em>X/2026</em></strong> la acordul-cadru nr. 342446 din 10.03.2026.</p>
+            <p class="indent">Comisia de certificare a cheltuielilor numită prin O.Z.U nr. 192 din 07.10.2026, formată din:</p>
+
+            <div class="pv-row committee">
+              <span>Președinte</span>
+              <span>col. Baicu Constantin-Lucian (Rezervă: col. Păun Monica-Lisette, col. Nicoară Elena-Mihaela)</span>
+            </div>
+            <div class="pv-row committee">
+              <span>Membri</span>
+              <span>
+                mr. Velic Lucian-Costel (Rezervă: mr. Apolzan Angelo-Dan)<br>
+                lt. Butnariu Claudia (Rezerve: lt.col. Gherghin Clara-Alexandra, mr. Neacșu Ruxandra-Mihaela, sg.maj. Mioc Flavia-Ileana),
+              </span>
+            </div>
+
+            <p class="indent">a procedat la certificarea cheltuielilor aferente <em>serviciilor de rezervare și emitere de bilete de avion</em>, specificate în factura nr. <strong>${invoiceNumber}</strong> din <strong>${invoiceDate}</strong> emisă de <strong>${company}</strong> și a constatat următoarele:</p>
+
+            <div class="pv-item"><span>(i)</span><span>tariful specificat în factură corespunde cu tarifele din Contractul nr. <strong><em>X/2026</em></strong>;</span></div>
+            <div class="pv-item"><span>(ii)</span><span>au fost respectate tarifele prevăzute pentru serviciile de rezervare și emitere de bilete de avion prevăzute în ofertele de preț transmise;</span></div>
+            <div class="pv-item"><span>(iii)</span><span>serviciile de emitere a biletelor de avion au o valoare totală <strong>${(net + vat).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> lei;</span></div>
+            <div class="pv-item"><span>(iv)</span><span>comisia de certificare a cheltuielilor constată și consemnează că serviciile de rezervare și emitere de bilete de avion sunt în conformitate cu cerințele incluse în contractul subsecvent mai sus menționat. Serviciile au fost prestate cu respectarea cerințelor, cantităților și în perioada prevăzută în acordul-cadru și în contractul subsecvent. Au fost transmise biletele de avion conform solicitării autorității contractante.</span></div>
+
+            <p class="indent">Pe baza constatărilor consemnate mai sus, comisia de certificarea a cheltuielilor propune în unanimitate:</p>
+
+            <div class="pv-item"><span>(i)</span><span>admiterea cheltuielilor aferente serviciilor furnizate;</span></div>
+            <div class="pv-item"><span>(ii)</span><span>lichidarea cheltuielilor aferente serviciilor facturate, inițierea și avizarea ordonanțării de plată pentru suma totală de <strong>${(net + vat).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> lei cu TVA, care face obiectul facturii nr. <strong>${invoiceNumber}</strong> din <strong>${invoiceDate}</strong>.</span></div>
+
+            <div class="pv-signatures">
+              <strong>Președinte:</strong><span>Col. Păun Monica-Lisette</span>
+              <strong>Membri:</strong><span>Mr. Velic Lucian-Costel</span>
+              <span></span><span>Lt.col. Gherghin Clara-Alexandra</span>
+            </div>
+          </div>
+          `;
         text.contentEditable = "true";
       } catch (error) {
         text.className = "error";
