@@ -13,8 +13,7 @@
       padding: 16px 24px; border-radius: 8px; margin-bottom: 20px;
     }
     header h1 { margin: 0; font-size: 1.4rem; }
-    header a { color: #cfe0f5; }
-    /* main grows to the table's real width (at least 1100px), and the header inside it follows */
+    header a { color: #cfe0f5; } 
     main { width: fit-content; min-width: min(1100px, 100%); margin: 24px auto; padding: 0 16px; }
     .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
     .toolbar input { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; min-width: 240px; }
@@ -41,7 +40,9 @@
     #pv-dialog .dialog-bar { display: flex; justify-content: flex-end; padding: 8px; background: #1f3a5f; }
     #pv-dialog .dialog-bar button { border: 0; background: none; color: #fff; font-size: 1.4rem; cursor: pointer; }
     #pv-frame { width: 100%; height: calc(100% - 50px); border: 0; }
-    .downloads { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+    .downloads { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+    .downloads .group { display: flex; gap: 8px; align-items: center; }
+    .downloads .label { min-width: 130px; }
     .downloads a { color: #fff; text-decoration: none; padding: 5px 10px; border: 1px solid #cfe0f5; border-radius: 6px; }
     .downloads a:hover { background: #2c5282; }
     select.register { padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
@@ -66,12 +67,20 @@
 <body>
   <main>
     <header>
-      <h1>Invoices</h1>
+      <h1>Facturi</h1>
       <nav class="downloads">
-        Excel facturi:
-        <a href="/api/registers/FEN.xlsx" download>FEN</a>
-        <a href="/api/registers/BUGET.xlsx" download>BUGET</a>
-        <a href="/api/registers/BENEFICIARI.xlsx" download>BENEFICIARI</a>
+        <div class="group">
+          <span class="label">Excel facturi:</span>
+          <a href="/api/registers/FEN.xlsx" download>FEN</a>
+          <a href="/api/registers/BUGET.xlsx" download>BUGET</a>
+          <a href="/api/registers/BENEFICIARI.xlsx" download>BENEFICIARI</a>
+        </div>
+        <div class="group">
+          <span class="label">Excel proces verbal:</span>
+          <a href="/api/registers/PVFEN.xlsx" download>PVFEN</a>
+          <a href="/api/registers/PVBUGET.xlsx" download>PVBUGET</a>
+          <a href="/api/registers/PVBENEFICIARI.xlsx" download>PVBENEFICIARI</a>
+        </div>
       </nav>
     </header>
     <div class="toolbar">
@@ -84,15 +93,16 @@
     <table>
       <thead>
         <tr>
-          <th>Invoice #</th>
+          <th>Nr. Facturii</th>
           <th>Data Emiterii</th>
-          <th>Data Scadentei</th>
-          <th>Seller</th>
-          <th>Buyer</th>
+          <th>Data Scadenței</th>
+          <th>Vânzător</th>
+          <th>Cumpărător</th>
           <th class="num">Total fără TVA</th>
           <th class="num">TVA</th>
           <th class="num">Total</th>
-          <th>Registru</th>
+          <th>Registru Facturi</th>
+          <th>Registru PV</th>
           <th></th>
         </tr>
       </thead>
@@ -124,6 +134,6 @@
       </div>
     </form>
   </dialog>
-  <script src="/invoices.js?v=9"></script>
+  <script src="/invoices.js?v=10"></script>
 </body>
 </html>

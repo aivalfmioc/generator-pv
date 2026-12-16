@@ -68,7 +68,7 @@ function render() {
 
   if (rows.length === 0) {
     body.innerHTML =
-      '<tr><td colspan="10" class="empty">No invoices found.</td></tr>';
+      '<tr><td colspan="11" class="empty">No invoices found.</td></tr>';
     return;
   }
 
@@ -85,10 +85,11 @@ function render() {
       <td class="num">${money.format(inv.vat)}</td>
       <td class="num"><strong>${money.format(inv.total)}</strong></td>
       <td>${registerSelect(inv)}</td>
+      <td>${pvRegisterSelect(inv)}</td>
       <td><a href="/pv?id=${inv.invoice_id}" class="pv-link">PV</a></td>
     </tr>
     <tr class="details" id="details-${inv.invoice_id}" hidden>
-      <td colspan="10">
+      <td colspan="11">
         <table>
           <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
           <tbody>
@@ -132,9 +133,26 @@ function registerSelect(inv) {
   return `<select class="register${inv.register ? " set" : ""}" data-id="${inv.invoice_id}" title="${title}">${options}</select>`;
 }
 
+const PV_REGISTERS = ["PVFEN", "PVBUGET", "PVBENEFICIARI"];
+
+function pvRegisterSelect(inv) {
+  const options = ['<option value="">—</option>']
+    .concat(
+      PV_REGISTERS.map(
+        (r) =>
+          `<option value="${r}"${inv.pv_register === r ? " selected" : ""}>${r}</option>`,
+      ),
+    )
+    .join("");
+  const title = inv.pv_registered_at
+    ? `PV inregistrat la ${inv.pv_registered_at}`
+    : "PV neinregistrat";
+  return `<select class="register pv${inv.pv_register ? " set" : ""}" data-id="${inv.invoice_id}" title="${title}">${options}</select>`;
+}
+
 // Save an invoice's register in the database (register = null removes it).
-async function saveRegister(invoiceId, register) {
-  const response = await fetch("/api/invoices/register", {
+async function saveRegister(invoiceId, register, url = "/api/invoices/register") {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ invoice_id: invoiceId, register }),
@@ -178,7 +196,7 @@ function confirmBox(html) {
   });
 }
 
-function confirmRegister(invoiceNumber, register) {
+function confirmRegister(invoiceNumber, register, what = "facturii") {
   const invoice = `<strong>${escapeHtml(invoiceNumber)}</strong>`;
   // The server saves today's date as the registration date.
   const date = new Date().toLocaleDateString("ro-RO", {
@@ -188,8 +206,8 @@ function confirmRegister(invoiceNumber, register) {
   });
   return confirmBox(
     register
-      ? `Confirmi inregistrarea facturii ${invoice} in registrul <strong>${register}</strong> cu data de inregistrare <strong>${date}</strong>?`
-      : `Confirmi scoaterea facturii ${invoice} din registru?`,
+      ? `Confirmi inregistrarea ${what} ${invoice} in registrul <strong>${register}</strong> cu data de inregistrare <strong>${date}</strong>?`
+      : `Confirmi scoaterea ${what} ${invoice} din registru?`,
   );
 }
 
@@ -201,13 +219,20 @@ document
     const inv = invoices.find(
       (i) => i.invoice_id === Number(select.dataset.id),
     );
-    if (!(await confirmRegister(inv.invoice_number, select.value || null))) {
-      select.value = inv.register || ""; // cancelled: put the dropdown back
+    const isPv = select.classList.contains("pv");
+    const what = isPv ? "procesului verbal al facturii" : "facturii";
+    if (!(await confirmRegister(inv.invoice_number, select.value || null, what))) {
+      // cancelled: put the dropdown back
+      select.value = (isPv ? inv.pv_register : inv.register) || "";
       return;
     }
     select.disabled = true;
     try {
-      await saveRegister(Number(select.dataset.id), select.value || null);
+      await saveRegister(
+        Number(select.dataset.id),
+        select.value || null,
+        isPv ? "/api/pv/register" : "/api/invoices/register",
+      );
       await loadInvoices();
     } catch (error) {
       alert(error.message);

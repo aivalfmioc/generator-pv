@@ -9,6 +9,9 @@ import psycopg
 from psycopg.rows import dict_row
 from invoice_xml import InvoiceXmlError, parse_invoice_xml
 from registers_invoices import REGISTERS, build_register_xlsx, ensure_schema, set_register
+import register_entries
+import registers_pv
+from registers_pv import REGISTERSPV, build_pv_register_xlsx, set_pv_register
 
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -123,6 +126,9 @@ class RequestHandler(SimpleHTTPRequestHandler):
         if path == "/api/invoices/register":
             self.handle_register_request()
             return
+        if path == "/api/pv/register":
+            self.handle_pv_register_request()
+            return
         self.send_json(404, {"error": "Not found."})
 
     def handle_upload_request(self):
@@ -205,7 +211,11 @@ class RequestHandler(SimpleHTTPRequestHandler):
                     """
                     SELECT i.invoice_id, i.invoice_number, i.invoice_date, i.due_date,
                            i.seller_id, i.buyer_id, i.tax_rate, i.payment_method, i.iban, i.bic,
-                           i.register, i.registered_at
+                           i.register, i.registered_at, i.pv_register, i.pv_registered_at,
+                           -- "Nr. crt" of this PV in its register Excel
+                           (SELECT e.number FROM register_entries AS e
+                            WHERE e.register = i.pv_register
+                              AND e.invoice_id = i.invoice_id) AS pv_number
                     FROM invoices AS i
                     ORDER BY i.invoice_id
                     """
@@ -223,6 +233,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
                 invoice["due_date"] = invoice["due_date"].isoformat()
                 if invoice["registered_at"]:
                     invoice["registered_at"] = invoice["registered_at"].isoformat()
+                if invoice["pv_registered_at"]:
+                    invoice["pv_registered_at"] = invoice["pv_registered_at"].isoformat()
 
             self.send_json(
                 200,
@@ -262,13 +274,40 @@ class RequestHandler(SimpleHTTPRequestHandler):
             logging.exception("Could not update the register")
             self.send_json(500, {"error": "Could not save the register."})
 
+    def handle_pv_register_request(self):
+        """Body: {"invoice_id": 5, "register": "PVFEN" | "PVBUGET" | "PVBENEFICIARI" | null}"""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(min(length, 10_000)) or b"{}")
+            invoice_id = int(body["invoice_id"])
+            register = body.get("register")
+        except (ValueError, KeyError, TypeError):
+            self.send_json(400, {"error": "Expected invoice_id and register."})
+            return
+        if register is not None and register not in REGISTERSPV:
+            self.send_json(400, {"error": f"Register must be one of {', '.join(REGISTERSPV)}."})
+            return
+        try:
+            with connect() as connection:
+                if not set_pv_register(connection, invoice_id, register):
+                    self.send_json(404, {"error": f"Invoice {invoice_id} was not found."})
+                    return
+            self.send_json(200, {"invoice_id": invoice_id, "register": register})
+        except (KeyError, psycopg.Error):
+            logging.exception("Could not update the PV register")
+            self.send_json(500, {"error": "Could not save the register."})
+
     def handle_register_download(self, register):
-        if register not in REGISTERS:
+        if register in REGISTERS:
+            build = build_register_xlsx
+        elif register in REGISTERSPV:
+            build = build_pv_register_xlsx
+        else:
             self.send_json(404, {"error": "Unknown register."})
             return
         try:
             with connect() as connection:
-                content = build_register_xlsx(connection, register)
+                content = build(connection, register)
         except (KeyError, psycopg.Error):
             logging.exception("Could not build the register file")
             self.send_json(500, {"error": "Could not build the Excel file."})
@@ -301,6 +340,13 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     with connect() as connection:
         ensure_schema(connection)
+        registers_pv.ensure_schema(connection)
+        register_entries.ensure_schema(connection)
     server = ThreadingHTTPServer(("127.0.0.1", 8000), RequestHandler)
     print("Open http://127.0.0.1:8000/")
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down.")
+    finally:
+        server.server_close()

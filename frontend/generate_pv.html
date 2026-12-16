@@ -97,7 +97,9 @@
               <div class="left">
                 SERVICIUL DE TELECOMUNICAȚII SPECIALE<br>
                 DIRECȚIA ACHIZIȚII PUBLICE<br>
-                Nr. ________ din ${today}
+                ${invoice.pv_number
+                  ? `Nr. ${invoice.pv_number} din ${formatDate(invoice.pv_registered_at)}`
+                  : `Nr. ________ din ${today}`}
               </div>
               <div class="right">
                 Neclasificat<br>

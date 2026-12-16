@@ -3,7 +3,7 @@
 Tags are matched by local name, so namespace prefixes don't matter.
 """
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 

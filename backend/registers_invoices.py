@@ -1,9 +1,11 @@
-"""Invoice registers (FEN, BUGET, BENEFICIARI): database columns and Excel export."""
+
 from io import BytesIO
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+from register_entries import set_entry
 
 REGISTERS = ("FEN", "BUGET", "BENEFICIARI")
 
@@ -36,37 +38,24 @@ def ensure_schema(connection):
 
 def set_register(connection, invoice_id, register):
     """Put an invoice in a register, or take it out with register=None. Returns False if not found."""
-    row = connection.execute(
-        """
-        UPDATE invoices
-        SET register = %s,
-            registered_at = CASE
-                WHEN %s::text IS NULL THEN NULL
-                WHEN register IS DISTINCT FROM %s THEN CURRENT_DATE
-                ELSE registered_at
-            END
-        WHERE invoice_id = %s
-        RETURNING invoice_id
-        """,
-        (register, register, register, invoice_id),
-    ).fetchone()
-    return row is not None
+    return set_entry(connection, "invoice", invoice_id, register)
 
 
 def build_register_xlsx(connection, register):
     """Return the .xlsx bytes listing every invoice in one register."""
     rows = connection.execute(
         """
-        SELECT i.invoice_number, i.invoice_date, i.due_date, s.name AS seller,
-               i.registered_at, i.tax_rate,
+        SELECT e.number, e.invoice_id, e.registered_at,
+               i.invoice_number, i.invoice_date, i.due_date, s.name AS seller, i.tax_rate,
                COALESCE(SUM(it.quantity), 0) AS quantity,
                COALESCE(SUM(it.quantity * it.unit_price), 0) AS net
-        FROM invoices AS i
+        FROM register_entries AS e
+        LEFT JOIN invoices AS i ON i.invoice_id = e.invoice_id
         LEFT JOIN companies AS s ON s.company_id = i.seller_id
         LEFT JOIN invoice_items AS it ON it.invoice_id = i.invoice_id
-        WHERE i.register = %s
-        GROUP BY i.invoice_id, s.name
-        ORDER BY i.registered_at, i.invoice_id
+        WHERE e.register = %s
+        GROUP BY e.register, e.number, i.invoice_id, s.name
+        ORDER BY e.number
         """,
         (register,),
     ).fetchall()
@@ -84,7 +73,12 @@ def build_register_xlsx(connection, register):
         sheet.column_dimensions[get_column_letter(col)].width = width
     sheet.freeze_panes = "A2"
 
-    for number, row in enumerate(rows, start=1):
+    for line, row in enumerate(rows, start=2):
+        number = row["number"]
+        if row["invoice_id"] is None:
+            # Unregistered: keep the number, leave the rest of the row blank
+            sheet.cell(row=line, column=1, value=number).number_format = COLUMNS[0][2]
+            continue
         net = row["net"]
         vat = (net * row["tax_rate"] / 100).quantize(net.__class__("0.01"))
         values = [
@@ -92,7 +86,7 @@ def build_register_xlsx(connection, register):
             row["seller"], row["quantity"], net, vat, net + vat,
         ]
         for col, value in enumerate(values, start=1):
-            cell = sheet.cell(row=number + 1, column=col, value=value)
+            cell = sheet.cell(row=line, column=col, value=value)
             cell.number_format = COLUMNS[col - 1][2]
 
     if rows:
